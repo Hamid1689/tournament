@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>World Cup 13 Teams</title>
+
+<style>
+body {
+  font-family: Inter, Arial, sans-serif;
+  background:#0f172a;
+  color:#e5e7eb;
+  margin:0;
+  padding:16px;
+}
+
+.container {
+  max-width:1200px;
+  margin:auto;
+}
+
+h1,h2,h3 {
+  text-align:center;
+  margin:10px 0;
+}
+
+.group, .playoff {
+  background:#020617;
+  border-radius:14px;
+  padding:14px;
+  margin-bottom:24px;
+  box-shadow:0 10px 30px rgba(0,0,0,.4);
+}
+
+/* ===== МАТЧИ ===== */
+.match {
+  display:grid;
+  grid-template-columns: 1fr auto auto auto 1fr;
+  align-items:center;
+  gap:8px;
+  margin:8px 0;
+}
+
+.match span:first-child {
+  text-align:right;
+}
+
+.match span:last-child {
+  text-align:left;
+}
+
+input {
+  width:44px;
+  height:36px;
+  font-size:16px;
+  text-align:center;
+  border-radius:8px;
+  border:none;
+}
+
+/* ===== ТАБЛИЦА ===== */
+.table-wrap {
+  overflow-x:auto;
+  margin-top:12px;
+}
+
+table {
+  width:100%;
+  border-collapse:collapse;
+  min-width:520px;
+}
+
+th,td {
+  padding:8px;
+  text-align:center;
+}
+
+th {
+  background:#1e293b;
+}
+
+tr.qualify {
+  background:rgba(34,197,94,.25);
+}
+
+tr.third {
+  background:rgba(234,179,8,.25);
+}
+
+/* ===== КНОПКИ ===== */
+button {
+  background:#22c55e;
+  color:#020617;
+  border:none;
+  border-radius:10px;
+  padding:12px 20px;
+  font-size:16px;
+  font-weight:600;
+  cursor:pointer;
+  display:block;
+  margin:20px auto;
+}
+
+/* ===== МОБИЛКА ===== */
+@media (max-width: 600px) {
+
+  h1 { font-size:22px; }
+  h2 { font-size:18px; }
+  h3 { font-size:17px; }
+
+  .match {
+    grid-template-columns: 1fr;
+    gap:6px;
+    text-align:center;
+  }
+
+  .match span {
+    text-align:center !important;
+  }
+
+  .match input {
+    width:60px;
+    margin:auto;
+  }
+
+  .match::after {
+    content:"—";
+    opacity:.4;
+  }
+
+  table {
+    font-size:14px;
+  }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>🌍 World Cup (13 Teams)</h1>
+
+<div id="setup">
+  <h3>Введите названия команд</h3>
+</div>
+
+<div id="groups"></div>
+<div id="playoff"></div>
+
+</div>
+
+<script>
+const TEAM_COUNT = 13;
+let teams = [];
+let groups = {};
+let state = {};
+
+function initTeams() {
+  const div = document.getElementById("setup");
+  div.innerHTML = "<h3>Введите названия команд</h3>";
+  for (let i=1;i<=TEAM_COUNT;i++) {
+    div.innerHTML += `<input style="width:100%;margin:6px 0" placeholder="Team ${i}" id="team${i}">`;
+  }
+  div.innerHTML += `<button onclick="startTournament()">Начать турнир</button>`;
+}
+initTeams();
+
+function startTournament() {
+  teams=[];
+  for(let i=1;i<=TEAM_COUNT;i++){
+    teams.push(document.getElementById(`team${i}`).value || `Team ${i}`);
+  }
+  teams.sort(()=>Math.random()-0.5);
+
+  groups = {
+    "Group A": teams.slice(0,5),
+    "Group B": teams.slice(5,9),
+    "Group C": teams.slice(9,13)
+  };
+
+  buildGroups();
+}
+
+function buildGroups(){
+  const container=document.getElementById("groups");
+  container.innerHTML="<h2>Групповой этап</h2>";
+  state={};
+
+  for(const g in groups){
+    state[g]={};
+    groups[g].forEach(t=>state[g][t]={p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0});
+
+    let html=`<div class="group"><h3>${g}</h3>`;
+
+    const arr=groups[g];
+    for(let i=0;i<arr.length;i++)
+      for(let j=i+1;j<arr.length;j++)
+        html+=`
+          <div class="match">
+            <span>${arr[i]}</span>
+            <input data-g="${g}" data-a="${arr[i]}" data-b="${arr[j]}">
+            :
+            <input data-g="${g}" data-a="${arr[j]}" data-b="${arr[i]}">
+            <span>${arr[j]}</span>
+          </div>`;
+
+    html+=`<div class="table-wrap">${tableHTML(g)}</div></div>`;
+    container.innerHTML+=html;
+  }
+
+  document.querySelectorAll("input[data-g]").forEach(i=>i.oninput=recalc);
+}
+
+function tableHTML(g){
+  return `<table id="${g}">
+    <thead>
+      <tr>
+        <th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th>
+        <th>GF</th><th>GA</th><th>GD</th><th>Pts</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>`;
+}
+
+function recalc(){
+  for(const g in state)
+    for(const t in state[g])
+      Object.assign(state[g][t],{p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0});
+
+  const inputs=[...document.querySelectorAll("input[data-g]")];
+  inputs.forEach(i=>{
+    const g=i.dataset.g,a=i.dataset.a,b=i.dataset.b;
+    if(a>b) return;
+
+    const o=inputs.find(x=>x.dataset.g===g&&x.dataset.a===b&&x.dataset.b===a);
+    if(!i.value||!o||!o.value) return;
+
+    const x=+i.value,y=+o.value;
+    state[g][a].p++; state[g][b].p++;
+    state[g][a].gf+=x; state[g][a].ga+=y;
+    state[g][b].gf+=y; state[g][b].ga+=x;
+
+    if(x>y){state[g][a].w++;state[g][a].pts+=3;state[g][b].l++;}
+    else if(x<y){state[g][b].w++;state[g][b].pts+=3;state[g][a].l++;}
+    else{state[g][a].d++;state[g][b].d++;state[g][a].pts++;state[g][b].pts++;}
+  });
+
+  renderTables();
+  buildPlayoff();
+}
+
+function renderTables(){
+  for(const g in state){
+    const tbody=document.querySelector(`#${CSS.escape(g)} tbody`);
+    tbody.innerHTML="";
+    const sorted=Object.entries(state[g]).sort((a,b)=>
+      b[1].pts-a[1].pts||(b[1].gf-b[1].ga)-(a[1].gf-a[1].ga)||b[1].gf-a[1].gf
+    );
+    sorted.forEach(([n,t],i)=>{
+      const tr=document.createElement("tr");
+      if(i<2) tr.classList.add("qualify");
+      if(i===2) tr.classList.add("third");
+      tr.innerHTML=`<td>${n}</td><td>${t.p}</td><td>${t.w}</td><td>${t.d}</td><td>${t.l}</td><td>${t.gf}</td><td>${t.ga}</td><td>${t.gf-t.ga}</td><td>${t.pts}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+}
+
+function buildPlayoff(){
+  const div=document.getElementById("playoff");
+  div.innerHTML="<h2>🏆 Плей-офф</h2>";
+  let q=[], thirds=[];
+
+  for(const g in state){
+    const s=Object.entries(state[g]).sort((a,b)=>b[1].pts-a[1].pts||(b[1].gf-b[1].ga)-(a[1].gf-a[1].ga));
+    q.push(s[0][0],s[1][0]);
+    if(s[2]) thirds.push({...s[2][1],team:s[2][0]});
+  }
+
+  thirds.sort((a,b)=>b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga));
+  q.push(thirds[0].team, thirds[1].team);
+
+  let html=`<div class="playoff"><h3>1/4 финала</h3>`;
+  for(let i=0;i<8;i+=2)
+    html+=`<div class="match"><span>${q[i]}</span><strong>vs</strong><span>${q[i+1]}</span></div>`;
+  html+="</div>";
+
+  div.innerHTML+=html;
+}
+</script>
+</body>
+</html>
